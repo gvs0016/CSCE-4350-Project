@@ -8,4 +8,4 @@ Persistent, append-only key-value store in Python 3 (standard library only).
 - Index: custom chained hash table in `kvstore/table.py` (no built-in dict/map)
 - Persistence: one JSON record per line in `data.db`, fsync'd on every write, replayed at startup
 
-Author: <YOUR NAME> (EUID: <YOUR EUID>)
+Author: Gabriel EUID: gvs0016 
