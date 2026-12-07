@@ -59,7 +59,7 @@ class StoreTests(unittest.TestCase):
         self.run_cmd("SET a 1")
         self.run_cmd("SET a 2")
         self.assertEqual(self.run_cmd("GET a"), ["2"])
-        self.assertEqual(self.run_cmd("GET nope"), ["nil"])
+        self.assertEqual(self.run_cmd("GET nope"), [""])
 
     def test_del_exists(self):
         self.run_cmd("SET a 1")
@@ -77,7 +77,7 @@ class StoreTests(unittest.TestCase):
         self.run_cmd("EXPIRE a 10")
         self.assertEqual(self.run_cmd("TTL a"), ["10"])
         self.clock.now += 11
-        self.assertEqual(self.run_cmd("GET a"), ["nil"])
+        self.assertEqual(self.run_cmd("GET a"), [""])
         self.assertEqual(self.run_cmd("TTL a"), ["-2"])
 
     def test_expire_survives_restart(self):
@@ -86,12 +86,19 @@ class StoreTests(unittest.TestCase):
         self.reopen()
         self.assertEqual(self.run_cmd("TTL a"), ["10"])
         self.clock.now += 11
-        self.assertEqual(self.run_cmd("GET a"), ["nil"])
+        self.assertEqual(self.run_cmd("GET a"), [""])
 
     def test_range(self):
         self.run_cmd("MSET a 1 b 2 c 3 d 4")
-        self.assertEqual(self.run_cmd("RANGE b c"), ["b", "c"])
-        self.assertEqual(self.run_cmd("RANGE x z"), ["(empty)"])
+        self.assertEqual(self.run_cmd("RANGE b c"), ["b", "c", "END"])
+        self.assertEqual(self.run_cmd("RANGE x z"), ["END"])
+
+    def test_range_open_bounds(self):
+        self.run_cmd("MSET a 1 b 2 c 3 d 4 e 5")
+        self.assertEqual(self.store.execute(["RANGE", "", "c"]),
+                         ["a", "b", "c", "END"])
+        self.assertEqual(self.store.execute(["RANGE", "d", ""]),
+                         ["d", "e", "END"])
 
     def test_transaction_commit_and_abort(self):
         self.run_cmd("SET a 1")
@@ -109,7 +116,7 @@ class StoreTests(unittest.TestCase):
         self.run_cmd("BEGIN")
         self.run_cmd("SET a 1")
         self.reopen()
-        self.assertEqual(self.run_cmd("GET a"), ["nil"])
+        self.assertEqual(self.run_cmd("GET a"), [""])
 
     def test_hashes(self):
         self.assertEqual(self.run_cmd("HSET h f v"), ["1"])
@@ -128,6 +135,13 @@ class StoreTests(unittest.TestCase):
         self.reopen()
         self.assertEqual(self.run_cmd("LRANGE l 0 -1"), ["a", "b", "c"])
 
+    def test_list_pop(self):
+        self.run_cmd("RPUSH l a")
+        self.run_cmd("RPUSH l b")
+        self.assertEqual(self.run_cmd("LPOP l"), ["a"])
+        self.assertEqual(self.run_cmd("RPOP l"), ["b"])
+        self.assertEqual(self.run_cmd("LPOP l"), ["nil"])
+
     def test_counters(self):
         self.assertEqual(self.run_cmd("INCR n"), ["1"])
         self.assertEqual(self.run_cmd("INCR n"), ["2"])
@@ -141,7 +155,7 @@ class StoreTests(unittest.TestCase):
         self.assertEqual(self.run_cmd("GET a"), ["1"])
         self.run_cmd("FLUSHDB")
         self.reopen()
-        self.assertEqual(self.run_cmd("GET a"), ["nil"])
+        self.assertEqual(self.run_cmd("GET a"), [""])
 
     def test_errors(self):
         self.assertTrue(self.run_cmd("BOGUS")[0].startswith("ERR"))
